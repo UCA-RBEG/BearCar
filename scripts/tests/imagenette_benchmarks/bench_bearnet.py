@@ -38,6 +38,6 @@ class ImageBearNet(nn.Module):
         return y
 
 
-bearnet_scratch = ImageBearNet()
+model = ImageBearNet()
 print("Benchmarking BearNet...")
-bearnet_trained = benchmark(bearnet_scratch)
+benchmark(model)

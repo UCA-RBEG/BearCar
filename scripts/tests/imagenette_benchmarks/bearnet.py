@@ -40,4 +40,4 @@ class ImageBearNet(nn.Module):
 
 bearnet_scratch = ImageBearNet()
 print("Benchmarking BearNet...")
-bearnet_trained = benchmark(bearnet_scratch, epochs=20)
+bearnet_trained = benchmark(bearnet_scratch)

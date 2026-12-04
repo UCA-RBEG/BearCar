@@ -18,7 +18,8 @@ device = torch.device(
     else "cpu"
 )  # use GPU or Apple Silicon to accelerate training if available
 
-def benchmark(model, input_size=(224, 224), epochs=20, batch_size=64, lr=1e-4):
+
+def benchmark(model, input_size=(224, 224), epochs=128, batch_size=128, lr=1e-4):
     """
     Trains and evaluates a PyTorch model on Imagenette.
     Accepts input_size as an int (square) or a tuple (height, width).
@@ -50,15 +51,25 @@ def benchmark(model, input_size=(224, 224), epochs=20, batch_size=64, lr=1e-4):
     val_set = torchvision.datasets.Imagenette(
         root="./data", split="val", size="320px", download=True, transform=transform
     )
-    val_loader = DataLoader(val_set, batch_size=batch_size, shuffle=False, num_workers=2)
+    val_loader = DataLoader(
+        val_set, batch_size=batch_size, shuffle=False, num_workers=2
+    )
 
     # Prepared for training
     model = model.to(device)
     criterion = nn.CrossEntropyLoss()
-    optimizer = optim.Adam(model.parameters(), lr=lr)
+    # optimizer = optim.Adam(model.parameters(), lr=lr)
+    optimizer = torch.optim.AdamW(
+        params=model.parameters(),
+        lr=lr,
+        betas=(0.9, 0.999),
+        eps=1e-8,
+    )
+    best_loss = float("inf")  # best loss on validation data
+    since_best_counter = 0
 
     # Training Loop
-    print(f"--- Starting Benchmark ---")
+    print("--- Starting Benchmark ---")
     print(f"Device: {device} | Input Size: {crop_h}x{crop_w} | Epochs: {epochs}")
     for epoch in range(epochs):
         model.train()
@@ -74,19 +85,35 @@ def benchmark(model, input_size=(224, 224), epochs=20, batch_size=64, lr=1e-4):
         avg_train_loss = running_loss / len(train_loader)
         # Validate
         model.eval()
+        val_running_loss = 0.0
         correct = 0
         total = 0
         with torch.no_grad():
             for inputs, labels in val_loader:
                 inputs, labels = inputs.to(device), labels.to(device)
                 outputs = model(inputs)
+                loss = criterion(outputs, labels)
+                val_running_loss += loss.item()
                 _, predicted = torch.max(outputs.data, 1)
                 total += labels.size(0)
                 correct += (predicted == labels).sum().item()
+        avg_val_loss = val_running_loss / len(val_loader)
         val_accuracy = 100 * correct / total
         print(
-            f"Epoch [{epoch + 1:02d}/{epochs}] | Train Loss: {avg_train_loss:.4f} | Val Accuracy: {val_accuracy:.2f}%"
+            f"Epoch [{epoch + 1:02d}/{epochs}] | Train Loss: {avg_train_loss:.4f} | "
+            f"Val Loss: {avg_val_loss:.4f} | Val Accuracy: {val_accuracy:.2f}%"
         )
+
+        # Early stopping
+        if avg_val_loss < best_loss:
+            best_loss = avg_val_loss
+            since_best_counter = 0
+        else:
+            since_best_counter += 1
+            print(f"{since_best_counter} epochs since best model")
+            if since_best_counter >= 5:
+                print("Early stopping triggered!")
+                break
 
     print("Benchmark Complete!\n")
     return model

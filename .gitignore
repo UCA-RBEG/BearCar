@@ -234,9 +234,10 @@ site*/
 # Freecad backup
 *.FCBak
 
-# Data directory
+# Data
 *data/
-imagenette*
+imagenette2*/
+*.tgz
 
 # VSCode
 *.micropico
